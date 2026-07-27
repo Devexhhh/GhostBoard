@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { z } from "zod";
 import { confessionSchema } from "../schemas/confession.js";
 import { voteSchema } from "../schemas/vote.js";
 import { Confession } from "../models/Confession.js";
