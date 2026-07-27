@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { confessionSchema } from "../schemas/confession.js";
+import { reportSchema } from "../schemas/report.js";
 import { voteSchema } from "../schemas/vote.js";
 import { Confession } from "../models/Confession.js";
 import { checkGhostLimits } from "../middlewares/rateLimit.js";
@@ -11,7 +12,7 @@ confessionRouter.post("/", async (req, res) => {
     const parsed = confessionSchema.safeParse(req.body);
 
     if (!parsed.success) {
-        return res.status(400).json(parsed.error.z.treeifyError());
+        return res.status(400).json(z.treeifyError(parsed.error));
     }
 
     const allowed = await checkGhostLimits(parsed.data.ghostId, "confession");
