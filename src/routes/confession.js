@@ -38,7 +38,7 @@ confessionRouter.post("/", async (req, res) => {
 confessionRouter.post("/:id/vote", async (req, res) => {
     const parsed = voteSchema.safeParse(req.body);
     if (!parsed.success) {
-        return res.status(400).json(parsed.error.z.treeifyError());
+        return res.status(400).json(z.treeifyError(parsed.error));
     }
     const { ghostId, value } = parsed.data;
     const confessionId = req.params.id;
@@ -110,10 +110,18 @@ confessionRouter.get("/feed", async (req, res) => {
         },
     ]);
 
+    const total = await Confession.countDocuments({
+        $or: [
+            { isHidden: false },
+            { isHidden: { $exists: false } }
+        ]
+    });
+
     res.json({
         page,
         limit,
-        count: feed.length,
+        total,
+        totalPages: Math.ceil(total / limit),
         data: feed,
     });
 });
