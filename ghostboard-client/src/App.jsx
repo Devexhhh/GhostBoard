@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState } from "react";
 import { getFeed, postConfession, report, vote } from "./api";
 import Header from "./components/Header";
 import Hero from "./components/Hero";
@@ -11,19 +11,20 @@ function App() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(false);
-  const itemsPerPage = 5;
 
-  let ghostId = localStorage.getItem("ghostId");
-
-  if (!ghostId) {
-    ghostId = crypto.randomUUID();
-    localStorage.setItem("ghostId", ghostId);
-  }
+  const [ghostId] = useState(() => {
+    let id = localStorage.getItem("ghostId");
+    if (!id) {
+      id = crypto.randomUUID();
+      localStorage.setItem("ghostId", id);
+    }
+    return id;
+  });
 
   async function loadFeed(currentPage = page) {
     try {
       setLoading(true);
-      const data = await getFeed(currentPage);
+      const data = await getFeed(currentPage, 5);
       setFeed(data.data);
       setTotalPages(data.totalPages);
     } finally {
@@ -47,12 +48,16 @@ function App() {
   }
 
   async function handleVote(id, value) {
-    const res = await vote(id, ghostId, value);
-    if (res.error) {
-      alert(res.error);
-      return;
+    try {
+      const res = await vote(id, ghostId, value);
+      if (res.error) {
+        alert(res.error);
+        return;
+      }
+      await loadFeed(page);
+    } catch {
+      alert("Unable to connect to server.");
     }
-    await loadFeed(page);
   }
 
   async function handleReport(id) {
@@ -145,12 +150,17 @@ function App() {
                     await loadFeed(p);
                   }}
                   disabled={page === 1}
-                  className="px-6 py-2 rounded-xl bg-white/5 border border-white/10 text-white font-display uppercase tracking-wider text-sm transition-all hover:bg-white/10 hover:border-accent-cyan disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-white/5 disabled:hover:border-white/10"
+                  className="px-6 py-2 rounded-xl bg-white/5 border border-white/10 text-white font-display uppercase tracking-wider text-sm transition-all hover:bg-white/10 hover:border-accent-cyan disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-white/5 disabled:hover:border-white/10 cursor-pointer"
                 >
                   Previous
                 </button>
                 <div className="text-text-secondary font-display text-sm tracking-widest">
-                  <span className="text-accent-cyan font-bold">{{ page } / { totalPages }}</span> / {totalPages}
+                  <div className="text-text-secondary font-display text-sm tracking-widest">
+                    <span className="text-accent-cyan font-bold">
+                      {page}
+                    </span>{" "}
+                    / {totalPages}
+                  </div>
                 </div>
                 <button
                   onClick={async () => {
@@ -159,13 +169,12 @@ function App() {
                     await loadFeed(p);
                   }}
                   disabled={page === totalPages}
-                  className="px-6 py-2 rounded-xl bg-white/5 border border-white/10 text-white font-display uppercase tracking-wider text-sm transition-all hover:bg-white/10 hover:border-accent-pink disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-white/5 disabled:hover:border-white/10"
+                  className="px-6 py-2 rounded-xl bg-white/5 border border-white/10 text-white font-display uppercase tracking-wider text-sm transition-all hover:bg-white/10 hover:border-accent-pink disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-white/5 disabled:hover:border-white/10 cursor-pointer"
                 >
                   Next
                 </button>
               </div>
             )}
-
           </section>
         </div>
       </main>
