@@ -9,23 +9,30 @@ import { checkGhostLimits } from "../middlewares/rateLimit.js";
 const confessionRouter = Router();
 
 confessionRouter.post("/", async (req, res) => {
-    const parsed = confessionSchema.safeParse(req.body);
+    try {
+        const parsed = confessionSchema.safeParse(req.body);
 
-    if (!parsed.success) {
-        return res.status(400).json(z.treeifyError(parsed.error));
+        if (!parsed.success) {
+            return res.status(400).json(z.treeifyError(parsed.error));
+        }
+
+        const allowed = await checkGhostLimits(parsed.data.ghostId, "confession");
+        if (!allowed) {
+            return res
+                .status(429)
+                .json({ error: "Too many confessions. Try again later." });
+        }
+
+        const confession = await Confession.create({
+            ...parsed.data,
+            vote: [],
+        });
+
+        res.json(confession);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: "Internal server error" });
     }
-
-    const allowed = await checkGhostLimits(parsed.data.ghostId, "confession");
-    if (!allowed) {
-        return res.status(429).json({ error: "Too many confessions. Try again later." });
-    }
-
-    const confession = await Confession.create({
-        ...parsed.data,
-        vote: []
-    });
-
-    res.json(confession);
 });
 
 confessionRouter.post("/:id/vote", async (req, res) => {
@@ -37,16 +44,17 @@ confessionRouter.post("/:id/vote", async (req, res) => {
     const confessionId = req.params.id;
 
     const confession = await Confession.findById(confessionId);
-    if (!confession) return res.status(404).json({ error: "Confession not found" });
+    if (!confession)
+        return res.status(404).json({ error: "Confession not found" });
 
     const allowed = await checkGhostLimits(ghostId, "vote");
     if (!allowed) {
         return res.status(429).json({ error: "Too many votes" });
     }
 
-    const existing = confession.vote.find(v => v.ghostId === ghostId);
+    const existing = confession.vote.find((v) => v.ghostId === ghostId);
     if (value === 0) {
-        confession.vote = confession.vote.filter(v => v.ghostId !== ghostId);
+        confession.vote = confession.vote.filter((v) => v.ghostId !== ghostId);
         await confession.save();
         return res.json({ status: "neutralized" });
     }
@@ -68,57 +76,46 @@ confessionRouter.get("/feed", async (req, res) => {
     const feed = await Confession.aggregate([
         {
             $match: {
-                $or: [
-                    { isHidden: false },
-                    { isHidden: { $exists: false } }
-                ]
-            }
+                $or: [{ isHidden: false }, { isHidden: { $exists: false } }],
+            },
         },
 
         {
             $addFields: {
                 score: { $sum: "$vote.value" },
                 ageInHours: {
-                    $divide: [
-                        { $subtract: [now, "$createdAt"] },
-                        1000 * 60 * 60
-                    ]
-                }
-            }
+                    $divide: [{ $subtract: [now, "$createdAt"] }, 1000 * 60 * 60],
+                },
+            },
         },
 
         {
             $addFields: {
                 rank: {
-                    $divide: [
-                        "$score",
-                        { $sqrt: { $add: ["$ageInHours", 1] } }
-                    ]
-                }
-            }
+                    $divide: ["$score", { $sqrt: { $add: ["$ageInHours", 1] } }],
+                },
+            },
         },
 
         {
-            $sort: { rank: -1 }
+            $sort: { rank: -1 },
         },
 
         {
-            $skip: skip
+            $skip: skip,
         },
 
         {
-            $limit: limit
-        }
-
+            $limit: limit,
+        },
     ]);
 
     res.json({
         page,
         limit,
         count: feed.length,
-        data: feed
+        data: feed,
     });
-
 });
 
 confessionRouter.post("/:id/report", async (req, res) => {
@@ -128,11 +125,14 @@ confessionRouter.post("/:id/report", async (req, res) => {
     }
     const { ghostId } = parsed.data;
     const confession = await Confession.findById(req.params.id);
-    if (!confession) return res.status(404).json({ error: "Confession not found" });
+    if (!confession)
+        return res.status(404).json({ error: "Confession not found" });
 
-    const alreadyReported = confession.reports.find(r => r.ghostId === ghostId);
+    const alreadyReported = confession.reports.find((r) => r.ghostId === ghostId);
     if (alreadyReported) {
-        return res.status(400).json({ error: "You have already reported this confession." });
+        return res
+            .status(400)
+            .json({ error: "You have already reported this confession." });
     }
     confession.reports.push({ ghostId });
     if (confession.reports.length >= 5) {
@@ -159,7 +159,7 @@ confessionRouter.get("/:id", async (req, res) => {
         ghostId: confession.ghostId,
         score,
         votesCount: confession.vote.length,
-        createdAt: confession.createdAt
+        createdAt: confession.createdAt,
     });
 });
 
