@@ -3,11 +3,23 @@ import cors from "cors";
 import mongoose from "mongoose";
 import confessionRouter from "./routes/confession.js";
 
+// CORS_ORIGIN is a comma-separated list. A "*" in an entry matches one
+// subdomain label, so https://ghostboard-*.vercel.app covers Vercel previews.
+function corsOptions(setting) {
+    const entries = setting?.split(",").map((o) => o.trim().replace(/\/$/, "")).filter(Boolean);
+    if (!entries?.length) return undefined;
+    const origin = entries.map((entry) =>
+        entry.includes("*")
+            ? new RegExp(`^${entry.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[a-z0-9-]+")}$`)
+            : entry
+    );
+    return { origin };
+}
+
 export function createApp() {
     const app = express();
 
-    const origins = process.env.CORS_ORIGIN?.split(",").map((o) => o.trim()).filter(Boolean);
-    app.use(cors(origins?.length ? { origin: origins } : undefined));
+    app.use(cors(corsOptions(process.env.CORS_ORIGIN)));
     app.use(express.json({ limit: "16kb" }));
 
     app.get("/", (req, res) => {

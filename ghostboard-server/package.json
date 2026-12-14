@@ -1,13 +1,12 @@
 {
-  "name": "ghostboard",
+  "name": "ghostboard-server",
   "version": "1.0.0",
-  "description": "Anonymous confession board: Express + MongoDB API with a React client",
+  "description": "GhostBoard API: Express + MongoDB",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
-    "seed": "node src/seed.js",
-    "dev:client": "npm --prefix ghostboard-client run dev"
+    "seed": "node src/seed.js"
   },
   "repository": {
     "type": "git",

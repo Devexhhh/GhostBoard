@@ -1,4 +1,5 @@
-const API = `${import.meta.env.VITE_API_URL ?? "/api"}/confessions`;
+const API_BASE = (import.meta.env.VITE_API_URL || "/api").replace(/\/+$/, "");
+const API = `${API_BASE}/confessions`;
 
 // One random id per browser. It is how the server knows which notes and votes
 // are yours; nothing else about you is stored.
