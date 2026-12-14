@@ -27,29 +27,29 @@ export default function Backdrop() {
         rayLength={2.4}
         fadeDistance={1.4}
         saturation={1}
-        intensity={1.25}
+        intensity={0.9}
         haze={0.35}
         glow={0.5}
         followMouse={false}
         cursorShadow={false}
         clickPulse={false}
         noiseAmount={0.05}
-        opacity={0.9}
+        opacity={0.6}
         maxDevicePixelRatio={1.5}
       />
       {!reduced && (
         <Particles
           className="absolute inset-0"
-          quantity={70}
+          quantity={50}
           staticity={60}
           ease={70}
           size={0.5}
-          color="#d9c9ff"
+          color="#b9a6ec"
           vy={-0.08}
         />
       )}
       {/* Darken the bottom so the board's notes keep their contrast */}
-      <div className="absolute inset-0 bg-gradient-to-b from-transparent from-40% to-night/85" />
+      <div className="absolute inset-0 bg-gradient-to-b from-night/20 via-night/45 to-night/90" />
       <Noise opacity={0.07} fps={0} blendMode="overlay" className="absolute inset-0" />
     </div>
   );
