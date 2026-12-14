@@ -1,144 +1,118 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg-dark: #07070a;
-  --color-bg-card: rgba(20, 20, 25, 0.6);
-  --color-text-primary: #f0f0f5;
-  --color-text-secondary: #a0a0b0;
-  --color-accent-cyan: #00f0ff;
-  --color-accent-purple: #8a2be2;
-  --color-accent-pink: #ff003c;
-  
-  --font-sans: "Outfit", system-ui, sans-serif;
-  --font-display: "Space Grotesk", sans-serif;
-  
-  --background-image-hero-glow: radial-gradient(circle, rgba(138, 43, 226, 0.2) 0%, transparent 70%);
-  
-  --animate-rgb-bg-rotation: rgb-bg-rotation 8s ease infinite;
-  --animate-rgb-bg-fast: rgb-bg-rotation 4s ease infinite;
-  --animate-pulse-glow: pulsing 2s infinite;
-  --animate-blink: blink 2s infinite;
-  --animate-cyber-grid: cyber-grid 15s linear infinite;
+  /* The board at night */
+  --color-night: #1d1b2e;
+  --color-dusk: #29263f;
+  --color-dusk-2: #343050;
+  --color-chalk: #f1eef7;
+  --color-mist: #a9a3c2;
+  --color-ink: #231f35;
+  --color-ink-soft: #4a4560;
 
-  @keyframes rgb-bg-rotation {
-    0%, 100% { background-position: 0% 50%; }
-    50% { background-position: 100% 50%; }
+  /* Note paper, one per mood */
+  --color-paper-happy: #f3d36b;
+  --color-paper-sad: #9cc0e8;
+  --color-paper-angry: #f08c74;
+  --color-paper-confused: #c8b4f0;
+  --color-paper-excited: #8fddb0;
+
+  --font-sans: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Newsreader", ui-serif, Georgia, serif;
+
+  --shadow-note: 0 1px 0 rgb(0 0 0 / 0.25), 0 18px 30px -18px rgb(8 6 20 / 0.9);
+
+  /* Magic UI */
+  --animate-marquee: marquee var(--duration) infinite linear;
+  --animate-marquee-vertical: marquee-vertical var(--duration) linear infinite;
+  --animate-shimmer-slide: shimmer-slide var(--speed) ease-in-out infinite alternate;
+  --animate-spin-around: spin-around calc(var(--speed) * 2) infinite linear;
+
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(calc(-100% - var(--gap))); }
   }
-  @keyframes pulsing {
-    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 240, 255, 0.7); }
-    70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(0, 240, 255, 0); }
-    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 240, 255, 0); }
+  @keyframes marquee-vertical {
+    from { transform: translateY(0); }
+    to { transform: translateY(calc(-100% - var(--gap))); }
   }
-  @keyframes blink {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.4; }
+  @keyframes shimmer-slide {
+    to { transform: translate(calc(100cqw - 100%), 0); }
+  }
+  @keyframes spin-around {
+    0% { transform: translateZ(0) rotate(0); }
+    15%, 35% { transform: translateZ(0) rotate(90deg); }
+    65%, 85% { transform: translateZ(0) rotate(270deg); }
+    100% { transform: translateZ(0) rotate(360deg); }
   }
 }
 
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
-  width: 100%;
-  overflow-x: hidden;
-  background-color: #030305;
-  color: #f0f0f5;
-  font-family: var(--font-sans);
-  color-scheme: dark;
+@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+    background-color: var(--color-night);
+    /* A single cold lamp above the board */
+    background-image:
+      radial-gradient(70rem 36rem at 72% -8rem, rgb(156 192 232 / 0.13), transparent 70%),
+      radial-gradient(50rem 30rem at 0% 30rem, rgb(200 180 240 / 0.06), transparent 70%);
+    background-attachment: fixed;
+    color: var(--color-chalk);
+    font-family: var(--font-sans);
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: var(--color-paper-confused);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-chalk);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
 }
 
-#root {
-  width: 100%;
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
+@utility font-width-tight {
+  font-stretch: 80%;
+  font-variation-settings: "wdth" 80;
 }
 
-h1, h2, h3, h4, h5, h6 {
-  font-family: "Space Grotesk", sans-serif;
-  letter-spacing: -0.02em;
-  transition: color 0.3s;
+/* Ruled lines on the composer slip, like a notepad page */
+@utility ruled {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(1.75rem - 1px),
+    rgb(35 31 53 / 0.14) calc(1.75rem - 1px),
+    rgb(35 31 53 / 0.14) 1.75rem
+  );
+  background-attachment: local;
+  line-height: 1.75rem;
 }
 
-h1:hover, h2:hover, h3:hover, h4:hover, h5:hover, h6:hover {
-  color: white;
-}
-
-.bg-hero-glow {
-  background: radial-gradient(circle, rgba(138, 43, 226, 0.4) 0%, transparent 60%);
-}
-
-.text-gradient {
-  background: linear-gradient(45deg, #00f0ff, #8a2be2, #ff003c, #00f0ff);
-  background-size: 300% 300%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: rgb-bg-rotation 8s ease infinite;
-}
-
-@utility cyber-grid {
-  background-size: 100px 100px;
-  background-image: 
-    linear-gradient(to right, rgba(0, 240, 255, 0.4) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(138, 43, 226, 0.4) 1px, transparent 1px);
-}
-
-.lightning-line {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 4px;
-  height: 200px;
-  background: linear-gradient(to bottom, transparent, var(--color-accent-pink), var(--color-accent-cyan), transparent);
-  box-shadow: 0 0 20px 2px var(--color-accent-cyan);
-  animation: grid-lightning 4s ease-in-out infinite;
-  z-index: 10;
-}
-.lightning-line:nth-child(2) {
-  left: 30%;
-  animation-duration: 6s;
-  animation-delay: 1s;
-  background: linear-gradient(to bottom, transparent, var(--color-accent-cyan), var(--color-accent-purple), transparent);
-  box-shadow: 0 0 20px 2px var(--color-accent-purple);
-}
-.lightning-line:nth-child(3) {
-  left: 70%;
-  animation-duration: 5s;
-  animation-delay: 2s;
-  background: linear-gradient(to bottom, transparent, var(--color-accent-purple), var(--color-accent-pink), transparent);
-  box-shadow: 0 0 20px 2px var(--color-accent-pink);
-}
-
-/* 1. Create a grid that is already slanted/perspectival in its pattern */
-.stable-cyber-grid {
-  background-image: 
-    linear-gradient(to right, rgba(138, 43, 226, 0.2) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(138, 43, 226, 0.2) 1px, transparent 1px);
-  background-size: 60px 60px;
-  /* Instead of rotateX, we use a subtle skew and scale to mimic the look 
-     without the 3D 'vanishing point' engine breaking it */
-  transform: translateY(0) skewX(0deg) scale(1.5);
-  mask-image: linear-gradient(to bottom, transparent, black 40%, black 60%, transparent);
-}
-
-/* 2. Simple vertical animation that won't distort when zooming */
-@keyframes grid-flow {
-  0% { transform: translateY(0) scale(1.5); }
-  100% { transform: translateY(60px) scale(1.5); }
-}
-
-.animate-grid-flow {
-  animation: grid-flow 3s linear infinite;
-}
-
-/* 3. Ensure lightning lines stay thin even when zooming */
-.lightning-line {
-  position: absolute;
-  width: 1px;
-  height: 100%;
-  background: linear-gradient(to bottom, transparent, #00f2ff, transparent);
-  left: 50%;
-  filter: blur(1px) drop-shadow(0 0 10px #00f2ff);
-  opacity: 0.3;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }

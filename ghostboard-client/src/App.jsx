@@ -1,201 +1,249 @@
-import { useEffect, useState } from "react";
-import { getFeed, postConfession, report, vote } from "./api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import * as api from "./api";
 import Header from "./components/Header";
 import Hero from "./components/Hero";
-import ConfessionForm from "./components/ConfessionForm";
-import ConfessionGrid from "./components/ConfessionGrid";
-import ConfessionCard from "./components/ConfessionCard";
+import Drift from "./components/Drift";
+import Board from "./components/Board";
+import NoteDialog from "./components/NoteDialog";
+import Noise from "./components/reactbits/Noise";
+import { useToast } from "./components/Toaster";
 
-function App() {
-  const [feed, setFeed] = useState([]);
+const PAGE_SIZE = 12;
+
+function readNoteParam() {
+  return new URLSearchParams(window.location.search).get("note");
+}
+
+function setNoteParam(id) {
+  const url = new URL(window.location.href);
+  if (id) url.searchParams.set("note", id);
+  else url.searchParams.delete("note");
+  window.history.replaceState(null, "", url);
+}
+
+export default function App() {
+  const toast = useToast();
+
+  const [notes, setNotes] = useState([]);
+  const [status, setStatus] = useState("loading");
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [sort, setSort] = useState("hot");
+  const [mood, setMood] = useState(null);
+  const [stats, setStats] = useState(null);
+  const [drift, setDrift] = useState([]);
 
-  const [ghostId] = useState(() => {
-    let id = localStorage.getItem("ghostId");
-    if (!id) {
-      id = crypto.randomUUID();
-      localStorage.setItem("ghostId", id);
-    }
-    return id;
-  });
+  const [openId, setOpenId] = useState(readNoteParam);
+  const [openNote, setOpenNote] = useState(null);
+  const requestRef = useRef(0);
 
-  async function loadFeed(currentPage = page) {
+  const loadStats = useCallback(() => {
+    api.getStats().then(setStats).catch(() => {});
+  }, []);
+
+  const loadDrift = useCallback(() => {
+    api
+      .getFeed({ sort: "new", limit: 14 })
+      .then((r) => setDrift(r.data))
+      .catch(() => {});
+  }, []);
+
+  const loadFirstPage = useCallback(async (nextSort, nextMood) => {
+    const ticket = ++requestRef.current;
+    setStatus("loading");
     try {
-      setLoading(true);
-      const data = await getFeed(currentPage, 5);
-      setFeed(data.data);
-      setTotalPages(data.totalPages);
+      const res = await api.getFeed({ page: 1, limit: PAGE_SIZE, sort: nextSort, mood: nextMood });
+      if (ticket !== requestRef.current) return;
+      setNotes(res.data);
+      setPage(1);
+      setTotalPages(res.totalPages);
+      setStatus("ready");
+    } catch {
+      if (ticket === requestRef.current) setStatus("error");
+    }
+  }, []);
+
+  useEffect(() => {
+    loadFirstPage(sort, mood);
+  }, [sort, mood, loadFirstPage]);
+
+  useEffect(() => {
+    loadStats();
+    loadDrift();
+  }, [loadStats, loadDrift]);
+
+  // Opening a note: use the copy already on the board, or fetch it (shared links).
+  useEffect(() => {
+    setNoteParam(openId);
+    if (!openId) {
+      setOpenNote(null);
+      return;
+    }
+    const local = notes.find((n) => n._id === openId);
+    if (local) {
+      setOpenNote(local);
+      return;
+    }
+    let alive = true;
+    api
+      .getConfession(openId)
+      .then((n) => alive && setOpenNote(n))
+      .catch((e) => {
+        if (!alive) return;
+        toast.error(e.status === 404 ? "That note isn't on the board anymore." : e.message);
+        setOpenId(null);
+      });
+    return () => {
+      alive = false;
+    };
+    // Only refetch when the open note changes, not on every board update.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId]);
+
+  const patchNote = useCallback((id, patch) => {
+    setNotes((list) => list.map((n) => (n._id === id ? { ...n, ...patch } : n)));
+    setOpenNote((n) => (n && n._id === id ? { ...n, ...patch } : n));
+  }, []);
+
+  async function loadMore() {
+    setLoadingMore(true);
+    try {
+      const res = await api.getFeed({ page: page + 1, limit: PAGE_SIZE, sort, mood });
+      setNotes((list) => {
+        const seen = new Set(list.map((n) => n._id));
+        return [...list, ...res.data.filter((n) => !seen.has(n._id))];
+      });
+      setPage(page + 1);
+      setTotalPages(res.totalPages);
+    } catch (e) {
+      toast.error(e.message);
     } finally {
-      setLoading(false);
+      setLoadingMore(false);
     }
   }
 
-  async function handleSubmit(title, body) {
-    const res = await postConfession({
-      title,
-      body,
-      mood: "confused",
-      ghostId
-    });
-    if (res.error) {
-      alert(res.error);
-      return;
+  async function handlePost(data) {
+    try {
+      await api.postConfession(data);
+      toast.info("Pinned to the board");
+      loadStats();
+      loadDrift();
+      if (sort === "new" && !mood) loadFirstPage("new", null);
+      setSort("new");
+      setMood(null);
+      document.getElementById("board")?.scrollIntoView({ behavior: "smooth" });
+      return true;
+    } catch (e) {
+      toast.error(e.message);
+      return false;
     }
-    setPage(1); // Reset to first page so they see their new post
-    await loadFeed(1);
   }
 
   async function handleVote(id, value) {
+    const current = notes.find((n) => n._id === id) ?? (openNote?._id === id ? openNote : null);
+    if (!current) return;
+    const before = { score: current.score, myVote: current.myVote };
+    patchNote(id, { score: current.score - current.myVote + value, myVote: value });
     try {
-      const res = await vote(id, ghostId, value);
-      if (res.error) {
-        alert(res.error);
-        return;
-      }
-      await loadFeed(page);
-    } catch {
-      alert("Unable to connect to server.");
+      const res = await api.vote(id, value);
+      patchNote(id, { score: res.score, myVote: res.myVote, votesCount: res.votesCount });
+    } catch (e) {
+      patchNote(id, before);
+      toast.error(e.message);
     }
   }
 
   async function handleReport(id) {
-    const res = await report(id, ghostId);
-
-    if (res.error) {
-      alert(res.error);
-      return;
+    try {
+      const res = await api.report(id);
+      if (res.hidden) {
+        setNotes((list) => list.filter((n) => n._id !== id));
+        setOpenId(null);
+        toast.info("Reported. The note has been taken down.");
+      } else {
+        patchNote(id, { hasReported: true });
+        toast.info("Reported. Thanks for looking out.");
+      }
+    } catch (e) {
+      toast.error(e.message);
     }
-
-    await loadFeed(page);
   }
 
-  useEffect(() => {
-    loadFeed();
-  }, []);
+  async function handleDelete(id) {
+    try {
+      await api.deleteConfession(id);
+      setNotes((list) => list.filter((n) => n._id !== id));
+      setDrift((list) => list.filter((n) => n._id !== id));
+      setOpenId(null);
+      toast.info("Note deleted");
+      loadStats();
+    } catch (e) {
+      toast.error(e.message);
+    }
+  }
+
+  const closeDialog = useCallback(() => setOpenId(null), []);
 
   return (
-    <div className="min-h-screen w-full relative overflow-x-hidden border-box selection:bg-accent-cyan selection:text-black">
+    <>
+      <Noise opacity={0.07} fps={0} fixed zIndex={0} blendMode="overlay" />
 
-      {/* Global Animated Cyber Grid Background */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none z-[-2] bg-[#030305]">
-        {/* Top Glow */}
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(138,43,226,0.3),transparent_70%)]"></div>
+      <div className="relative z-10 flex min-h-screen flex-col">
+        <a
+          href="#board"
+          className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-chalk focus:px-3 focus:py-2 focus:text-ink"
+        >
+          Skip to the board
+        </a>
 
-        {/* The Stable Grid */}
-        <div className="absolute inset-0 flex justify-center">
-          <div className="absolute w-[200vw] h-[200vh] top-[-50%] stable-cyber-grid animate-grid-flow">
-            {/* Lightning Lines - Absolute positioned within the grid */}
-            <div className="lightning-line"></div>
-            <div className="lightning-line"></div>
-          </div>
-        </div>
+        <Header last24h={stats?.last24h ?? 0} />
 
-        {/* Stronger Fade-out to hide the grid edges at the top and bottom */}
-        <div className="absolute inset-0 bg-gradient-to-b from-[#030305] via-transparent to-[#030305] opacity-90"></div>
+        <main className="flex-1">
+          <Hero stats={stats} onPost={handlePost} />
+          <Drift notes={drift} onOpen={setOpenId} />
+          <Board
+            notes={notes}
+            status={status}
+            sort={sort}
+            mood={mood}
+            moodCounts={stats?.moods}
+            hasMore={page < totalPages}
+            loadingMore={loadingMore}
+            onSort={setSort}
+            onMood={setMood}
+            onMore={loadMore}
+            onRetry={() => loadFirstPage(sort, mood)}
+            onVote={handleVote}
+            onOpen={setOpenId}
+            onWrite={() => {
+              window.scrollTo({ top: 0, behavior: "smooth" });
+              setTimeout(() => document.querySelector("form input")?.focus(), 400);
+            }}
+          />
+        </main>
+
+        <footer className="mx-auto w-full max-w-6xl border-t border-dusk-2 px-5 py-8 text-sm text-mist sm:px-8">
+          <p className="m-0 max-w-[60ch]">
+            No accounts. Your notes and votes are linked only to a random id kept in this
+            browser; clear your site data and they're no longer yours to delete.
+          </p>
+          <p className="mt-2 mb-0">Made by Devex.</p>
+        </footer>
       </div>
 
-      <Header />
-
-      <main className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12 flex flex-col items-center">
-        <Hero />
-
-        <div className="w-full flex flex-col gap-16 mt-8">
-          <section className="w-full">
-            <ConfessionForm onSubmit={handleSubmit} />
-          </section>
-
-          <section className="flex flex-col gap-6 w-full">
-            <div className="flex justify-between items-center border-b border-white/10 pb-4">
-              <h2 className="text-3xl font-bold m-0 text-white font-display">Recent Signals</h2>
-              <div className="font-display text-accent-pink bg-accent-pink/10 py-1.5 px-4 rounded-full text-sm border border-accent-pink/30">
-                Live Data Feed
-              </div>
-            </div>
-
-            <ConfessionGrid>
-              {loading ? (
-                <div className="col-span-full text-center py-20">
-                  Loading signals...
-                </div>
-
-              ) : (
-                feed.length === 0 ? (
-                  <div className="col-span-full text-center py-20 text-text-secondary">
-                    <h3 className="text-2xl font-display">No Signals Yet 👻</h3>
-                    <p>Be the first ghost to leave a confession.</p>
-                  </div>
-                ) : (
-                  feed.map(c => (
-                    <ConfessionCard
-                      key={c._id}
-                      confession={c}
-                      ghostId={ghostId}
-                      onVote={handleVote}
-                      onReport={handleReport}
-                    />
-                  ))
-                )
-              )}
-            </ConfessionGrid>
-
-            {/* Pagination Controls */}
-            {totalPages > 1 && (
-              <div className="flex justify-between items-center mt-6 pt-4 border-t border-white/5">
-                <button
-                  onClick={async () => {
-                    const p = page - 1;
-                    setPage(p);
-                    await loadFeed(p);
-                  }}
-                  disabled={page === 1}
-                  className="px-6 py-2 rounded-xl bg-white/5 border border-white/10 text-white font-display uppercase tracking-wider text-sm transition-all hover:bg-white/10 hover:border-accent-cyan disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-white/5 disabled:hover:border-white/10 cursor-pointer"
-                >
-                  Previous
-                </button>
-                <div className="text-text-secondary font-display text-sm tracking-widest">
-                  <div className="text-text-secondary font-display text-sm tracking-widest">
-                    <span className="text-accent-cyan font-bold">
-                      {page}
-                    </span>{" "}
-                    / {totalPages}
-                  </div>
-                </div>
-                <button
-                  onClick={async () => {
-                    const p = page + 1;
-                    setPage(p);
-                    await loadFeed(p);
-                  }}
-                  disabled={page === totalPages}
-                  className="px-6 py-2 rounded-xl bg-white/5 border border-white/10 text-white font-display uppercase tracking-wider text-sm transition-all hover:bg-white/10 hover:border-accent-pink disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-white/5 disabled:hover:border-white/10 cursor-pointer"
-                >
-                  Next
-                </button>
-              </div>
-            )}
-          </section>
-        </div>
-      </main>
-
-      {/* Cyber Footer */}
-      <footer className="w-full mt-12 py-8 border-t border-white/5 relative z-10 overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-accent-purple/10 to-transparent"></div>
-        <div className="max-w-7xl mx-auto px-4 flex flex-col items-center justify-center relative">
-          <p className="text-text-secondary font-display text-sm md:text-base tracking-widest uppercase text-center m-0">
-            Forged in the void by <br className="md:hidden" />
-            <span className="font-bold text-lg md:text-xl text-gradient ml-2">DEVEX</span>
-          </p>
-          <div className="mt-4 flex items-center justify-center gap-4">
-            <div className="h-[1px] w-12 bg-accent-cyan/50"></div>
-            <span className="text-xs text-text-secondary/50 tracking-[0.2em]">NO LOGS • NO TRACE</span>
-            <div className="h-[1px] w-12 bg-accent-pink/50"></div>
-          </div>
-        </div>
-      </footer>
-    </div>
+      <NoteDialog
+        note={openNote}
+        loading={Boolean(openId) && !openNote}
+        onClose={closeDialog}
+        onVote={handleVote}
+        onReport={handleReport}
+        onDelete={handleDelete}
+        onReplyCount={(id, d) => {
+          const target = notes.find((n) => n._id === id) ?? openNote;
+          if (target) patchNote(id, { replyCount: (target.replyCount ?? 0) + d });
+        }}
+      />
+    </>
   );
 }
-
-export default App;

@@ -1,22 +1,17 @@
-import express from 'express';
-import cors from 'cors';
-import { connectDB } from './db.js';
-import dotenv from "dotenv";
-import confessionRouter from './routes/confession.js';
+import "dotenv/config";
+import { connectDB } from "./db.js";
+import { createApp } from "./app.js";
+import { seedIfEmpty } from "./seed.js";
 
-dotenv.config();
-connectDB();
+const PORT = Number(process.env.PORT) || 3000;
 
-const app = express();
-app.use(cors());
-app.use(express.json());
+await connectDB();
 
-app.get("/", (req, res) => {
-    res.send("Ghostboard is alive!");
-});
+if (process.env.SEED_ON_EMPTY === "true") {
+    await seedIfEmpty();
+}
 
-app.use("/confessions", confessionRouter);
-
-app.listen(3000, () => {
-    console.log('Server is running on port 3000 for Ghostboard');
+const app = createApp();
+app.listen(PORT, () => {
+    console.log(`Ghostboard API listening on port ${PORT}`);
 });

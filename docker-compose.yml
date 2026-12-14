@@ -1,0 +1,48 @@
+name: ghostboard
+
+services:
+  mongo:
+    image: mongo:8
+    container_name: ghostboard-mongo
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    # Published on 27018 so it doesn't clash with another Mongo on 27017.
+    # Connect from your machine with mongodb://localhost:27018/ghostboard
+    ports:
+      - "${MONGO_HOST_PORT:-27018}:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  server:
+    build: .
+    container_name: ghostboard-server
+    restart: unless-stopped
+    environment:
+      # Override GHOSTBOARD_MONGO_URI to use a different Mongo, e.g. one you
+      # already run in Docker: mongodb://user:pass@host.docker.internal:27017/ghostboard?authSource=admin
+      MONGO_URI: ${GHOSTBOARD_MONGO_URI:-mongodb://mongo:27017/ghostboard}
+      PORT: 3000
+      SEED_ON_EMPTY: ${SEED_ON_EMPTY:-true}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    expose:
+      - "3000"
+
+  client:
+    build: ./ghostboard-client
+    container_name: ghostboard-client
+    restart: unless-stopped
+    depends_on:
+      server:
+        condition: service_healthy
+    ports:
+      - "${CLIENT_PORT:-8080}:80"
+
+volumes:
+  mongo-data:
