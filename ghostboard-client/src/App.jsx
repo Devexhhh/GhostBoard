@@ -5,7 +5,7 @@ import Hero from "./components/Hero";
 import Drift from "./components/Drift";
 import Board from "./components/Board";
 import NoteDialog from "./components/NoteDialog";
-import Noise from "./components/reactbits/Noise";
+import Backdrop from "./components/Backdrop";
 import { useToast } from "./components/Toaster";
 
 const PAGE_SIZE = 12;
@@ -187,7 +187,7 @@ export default function App() {
 
   return (
     <>
-      <Noise opacity={0.07} fps={0} fixed zIndex={0} blendMode="overlay" />
+      <Backdrop />
 
       <div className="relative z-10 flex min-h-screen flex-col">
         <a

@@ -1,14 +1,14 @@
 @import "tailwindcss";
 
 @theme {
-  /* The board at night */
-  --color-night: #1d1b2e;
-  --color-dusk: #29263f;
-  --color-dusk-2: #343050;
-  --color-chalk: #f1eef7;
-  --color-mist: #a9a3c2;
-  --color-ink: #231f35;
-  --color-ink-soft: #4a4560;
+  /* The board at night, in the logo's violet */
+  --color-night: #120c26;
+  --color-dusk: #1f1640;
+  --color-dusk-2: #2e2358;
+  --color-chalk: #f3effc;
+  --color-mist: #b0a5d4;
+  --color-ink: #1f1838;
+  --color-ink-soft: #4a4166;
 
   /* Note paper, one per mood */
   --color-paper-happy: #f3d36b;
@@ -58,15 +58,45 @@
     min-width: 320px;
     min-height: 100vh;
     background-color: var(--color-night);
-    /* A single cold lamp above the board */
-    background-image:
-      radial-gradient(70rem 36rem at 72% -8rem, rgb(156 192 232 / 0.13), transparent 70%),
-      radial-gradient(50rem 30rem at 0% 30rem, rgb(200 180 240 / 0.06), transparent 70%);
-    background-attachment: fixed;
     color: var(--color-chalk);
     font-family: var(--font-sans);
     font-optical-sizing: auto;
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* Scrollbars in the board's violet: standard properties for Firefox and
+     current Chromium, ::-webkit-scrollbar for Safari and older Chromium. */
+  html {
+    scrollbar-color: var(--color-dusk-2) var(--color-night);
+  }
+
+  textarea,
+  [role="dialog"] {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-dusk-2) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--color-night);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--color-dusk-2);
+    border: 3px solid var(--color-night);
+    border-radius: 999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: #4a3a85;
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: var(--color-night);
   }
 
   ::selection {

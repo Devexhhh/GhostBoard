@@ -10,7 +10,7 @@ export default function VoteControl({ score, myVote, onVote, size = "md" }) {
 
   return (
     <div className="flex items-center gap-0.5" role="group" aria-label="Vote">
-      <ClickSpark className="h-auto! w-auto!" sparkColor="#231f35" sparkSize={8} sparkRadius={18} sparkCount={7} duration={380}>
+      <ClickSpark className="h-auto! w-auto!" sparkColor="#1f1838" sparkSize={8} sparkRadius={18} sparkCount={7} duration={380}>
         <button
           type="button"
           aria-pressed={myVote === 1}
